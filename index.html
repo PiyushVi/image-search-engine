@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>AI Image Search Engine</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial;
+      background: #f5f6fa;
+    }
+
+    .header {
+      background: linear-gradient(135deg,#667eea,#764ba2);
+      color: white;
+      text-align: center;
+      padding: 25px;
+    }
+
+    .search-box {
+      text-align: center;
+      padding: 20px;
+    }
+
+    input {
+      width: 65%;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 25px;
+      border: 2px solid #bbb;
+      outline: none;
+    }
+
+    button {
+      padding: 12px 18px;
+      border-radius: 25px;
+      border: none;
+      background: #667eea;
+      color: white;
+      cursor: pointer;
+    }
+
+    .suggestions {
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .suggestions span {
+      background: #ddd;
+      padding: 6px 12px;
+      margin: 5px;
+      border-radius: 15px;
+      cursor: pointer;
+      display: inline-block;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill,minmax(250px,1fr));
+      gap: 15px;
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .card img {
+      width: 100%;
+      height: 250px;
+      object-fit: cover;
+    }
+
+    .info {
+      padding: 8px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 30px;
+      font-size: 18px;
+    }
+
+    /* MODAL */
+    .modal {
+      display: none;
+      position: fixed;
+      top:0;
+      left:0;
+      width:100%;
+      height:100%;
+      background: rgba(0,0,0,.8);
+      justify-content:center;
+      align-items:center;
+    }
+
+    .modal img {
+      max-width: 90%;
+      max-height: 90%;
+    }
+
+    .download-btn {
+      background: green;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>AI Image Search Engine</h1>
+  <p>Google-Style Smart Image Finder</p>
+</div>
+
+<div class="search-box">
+  <input id="searchInput" placeholder="Search anything...">
+  <button onclick="searchImages()">Search</button>
+
+  <div class="suggestions" id="suggestions"></div>
+</div>
+
+<div id="resultArea"></div>
+
+<!-- IMAGE MODAL -->
+<div class="modal" id="modal" onclick="closeModal()">
+  <div>
+    <img id="modalImg">
+    <center>
+      <a id="downloadLink" download>
+        <button class="download-btn">Download</button>
+      </a>
+    </center>
+  </div>
+</div>
+
+<script>
+const API_KEY = "d-l-Fw--rxd5M4mP1MuN5w865TpQAELF6WE1qjYypDE";
+let page = 1;
+let currentQuery = "";
+let history = [];
+
+// ✅ SMART SUGGESTIONS (AI FEEL)
+function renderSuggestions() {
+  const box = document.getElementById("suggestions");
+  box.innerHTML = "";
+
+  history.slice(-6).reverse().forEach(term => {
+    const s = document.createElement("span");
+    s.innerText = term;
+    s.onclick = () => {
+      document.getElementById("searchInput").value = term;
+      newSearch(term);
+    };
+    box.appendChild(s);
+  });
+}
+
+// ✅ SEARCH
+function newSearch(query) {
+  page = 1;
+  document.getElementById("resultArea").innerHTML = "";
+  currentQuery = query;
+  history.push(query);
+  renderSuggestions();
+  loadImages();
+}
+
+function searchImages() {
+  const q = document.getElementById("searchInput").value.trim();
+  if (q) newSearch(q);
+}
+
+// ✅ LOAD IMAGES WITH AI RANK STYLE
+async function loadImages() {
+  const area = document.getElementById("resultArea");
+  area.innerHTML += <div class="loading">Loading images...</div>;
+
+  const url = https://api.unsplash.com/search/photos?query=${currentQuery}&page=${page}&per_page=15&order_by=relevant&client_id=${API_KEY};
+  const res = await fetch(url);
+  const data = await res.json();
+
+  document.querySelector(".loading")?.remove();
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+
+  data.results.forEach(img => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    card.innerHTML = `
+      <img src="${img.urls.small}">
+      <div class="info">
+        ❤ ${img.likes} <br>
+        ${img.user.name}
+      </div>
+    `;
+
+    card.onclick = () => openModal(img.urls.full, img.links.download);
+    grid.appendChild(card);
+  });
+
+  area.appendChild(grid);
+  page++;
+}
+
+// ✅ TRENDING IMAGES AUTO LOAD ON START
+async function loadTrending() {
+  const area = document.getElementById("resultArea");
+  area.innerHTML = <div class="loading">Loading trending images...</div>;
+
+  const url = https://api.unsplash.com/photos?per_page=20&client_id=${API_KEY};
+  const res = await fetch(url);
+  const data = await res.json();
+
+  area.innerHTML = <div class="grid"></div>;
+  const grid = document.querySelector(".grid");
+
+  data.forEach(img => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    card.innerHTML = `
+      <img src="${img.urls.small}">
+      <div class="info">❤ ${img.likes}</div>
+    `;
+
+    card.onclick = () => openModal(img.urls.full, img.links.download);
+    grid.appendChild(card);
+  });
+}
+
+// ✅ INFINITE SCROLL
+window.addEventListener("scroll", () => {
+  if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 150) {
+    if (currentQuery) loadImages();
+  }
+});
+
+// ✅ MODAL
+function openModal(src, download) {
+  document.getElementById("modal").style.display = "flex";
+  document.getElementById("modalImg").src = src;
+  document.getElementById("downloadLink").href = download;
+}
+
+function closeModal() {
+  document.getElementById("modal").style.display = "none";
+}
+
+loadTrending();
+</script>
+
+</body>
+</html>
